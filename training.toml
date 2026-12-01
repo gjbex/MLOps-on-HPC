@@ -70,9 +70,14 @@ tasks = [
 
 [requirements]
 software = [
-  "Laptop or desktop with internet access and set up so you can connect to an HPC system.",
-  "An account on an HPC system (e.g., VSC, CECI, ...).",
-  "Compute credits if that is required to run jobs on the HPC system."
+  "Git and Python 3.",
+  "DVC with SSH support (see tools/pipx_install.md).",
+  "DVCLive in the Python environment used for the experiment-tracking exercises.",
+  "Hardware for cluster exercises: an internet-connected laptop or desktop configured for HPC access.",
+  "Access for cluster exercises: an HPC account (e.g., VSC or CÉCI) and compute credits if required by the cluster."
+]
+optional = [
+  "R if you use the R examples."
 ]
 
 [level]
@@ -80,7 +85,7 @@ introductory_percent = 25
 intermediate_percent = 55
 advanced_percent = 20
 description = """
-For participants who already have basic machine learning workflow experience, the material in this training is approximately These percentages describe the level of the MLOps and experiment-management topics covered in the training, not the required entry level in Python, R, or Git itself.
+For participants with basic machine learning workflow experience, the MLOps and experiment-management material is approximately 25% introductory, 55% intermediate, and 20% advanced. The prerequisites describe the expected entry level in Python, R, and Git.
 """
 
 [[materials]]
@@ -90,6 +95,10 @@ path = "mlops_on_hpc.pptx"
 [[materials]]
 kind = "source-code"
 path = "source-code"
+
+[[materials]]
+kind = "setup"
+path = "tools"
 
 [[trainers]]
 name = "Geert Jan Bex"

@@ -85,11 +85,14 @@ Git, and the workflow you use to run machine learning experiments.
 
 ### Software and access requirements
 
-For following along hands-on, you need
-* laptop or desktop with internet access and set up so you can connect to an
-  HPC system;
-* an account on an HPC system (e.g., VSC, CECI, ...);
-* compute credits if that is required to run jobs on the HPC system;
+For the hands-on exercises, install Git, Python 3, and DVC with SSH support.
+Follow the [DVC installation guide](https://github.com/gjbex/MLOps-on-HPC/blob/main/tools/pipx_install.md).
+Install DVCLive in the Python environment used for the experiment-tracking
+exercises. You also need R if you use the R examples.
+
+To run the exercises on a cluster, you need an internet-connected laptop or
+desktop configured for HPC access, an HPC account such as VSC or CÉCI, and
+compute credits if your cluster requires them.
 
 
 ## Level of the Material

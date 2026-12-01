@@ -6,5 +6,5 @@ tool stack required for this training session.
 
 ## What is it?
 
-1. `pipx_install.md`: instructions to install `dvc` using `pipx` (includes
-   instructions to install `pipx`).
+1. [Installing DVC on HPC systems](pipx_install.md) covers pipx and a direct
+   virtual environment installation.
