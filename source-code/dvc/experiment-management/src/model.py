@@ -1,4 +1,5 @@
 import numpy as np
+from numpy.typing import NDArray
 
 
 class IsingSystem:
@@ -9,7 +10,9 @@ class IsingSystem:
     A seed initializes the random number generator for reproducibility.
     '''
 
-    def __init__(self, *, nr_rows, nr_cols, J, h, seed):
+    def __init__(
+        self, *, nr_rows: int, nr_cols: int, J: float, h: float, seed: int
+    ) -> None:
         '''Initializes an Ising spin system.
         
         Parameters
@@ -25,14 +28,24 @@ class IsingSystem:
         seed: int
           seed for the random number generator that initializes the spin values
         '''
-        np.random.seed(seed)
-        self._spins = np.random.choice([-1, 1], size=(nr_rows, nr_cols))
+        self._rng = np.random.default_rng(seed)
+        self._spins = self._rng.choice([-1, 1], size=(nr_rows, nr_cols))
         self._J = J
         self._h = h
         self._seed = seed
 
     @property
-    def nr_rows(self):
+    def rng(self) -> np.random.Generator:
+        return self._rng
+
+    @property
+    def spins(self) -> NDArray[np.int_]:
+        spins = self._spins.view()
+        spins.flags.writeable = False
+        return spins
+
+    @property
+    def nr_rows(self) -> int:
         '''Returns the number of spin rows in the system.
         
         Returns
@@ -43,7 +56,7 @@ class IsingSystem:
         return self._spins.shape[0]
 
     @property
-    def nr_cols(self):
+    def nr_cols(self) -> int:
         '''Returns the number of spin columns in the system.
         
         Returns
@@ -54,7 +67,7 @@ class IsingSystem:
         return self._spins.shape[1]
 
     @property
-    def N(self):
+    def N(self) -> int:
         '''Returns the number of spins in the Ising system, i.e., the number of
         rows times the number of columns.
         
@@ -63,9 +76,9 @@ class IsingSystem:
         int
           number of spins in the system
         '''
-        return self.nr_rows*self.nr_cols
+        return self.nr_rows * self.nr_cols
 
-    def __getitem__(self, item):
+    def __getitem__(self, item: tuple[int, int]) -> np.int_:
         '''Accessor to get a spin value.
         
         Parameters
@@ -82,7 +95,7 @@ class IsingSystem:
         '''
         return self._spins[item[0] % self.nr_rows, item[1] % self.nr_cols]
 
-    def __setitem__(self, item, value):
+    def __setitem__(self, item: tuple[int, int], value: int | np.integer) -> None:
         '''Accessor to set a spin value.
         
         Parameters
@@ -97,7 +110,7 @@ class IsingSystem:
         self._spins[item[0] % self.nr_rows, item[1] % self.nr_cols] = value
 
     @property
-    def J(self):
+    def J(self) -> float:
         '''Returns `J`, the strength of the interaction between neighboring spins.
         
         Returns
@@ -108,7 +121,7 @@ class IsingSystem:
         return self._J
 
     @property
-    def h(self):
+    def h(self) -> float:
         '''Returns `J`, the strength of the interaction between a spin and an
         external magnetic field
         
@@ -120,7 +133,7 @@ class IsingSystem:
         '''
         return self._h
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         '''Returns a representation of an Ising system that allows to recreate
         its original state for reproducibility.
 
@@ -141,7 +154,7 @@ class IsingSystem:
     'seed': {self._seed},
 }}"""
 
-    def __str__(self):
+    def __str__(self) -> str:
         '''Returns a human readable representation of an Ising system for debugging
         purposes.  Note that -1 values are rendered as 0 to improve visual layout.
 
@@ -156,6 +169,6 @@ class IsingSystem:
         -1 values are rendered as 0.
         '''
         return '\n'.join(
-            (''.join('1' if s > 0 else '0' for s in self._spins[i, :])
-             for i in range(self.nr_rows))
+            ''.join('1' if s > 0 else '0' for s in self._spins[i, :])
+            for i in range(self.nr_rows)
         )

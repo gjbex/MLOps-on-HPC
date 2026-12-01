@@ -1,15 +1,17 @@
 import abc
+
 import numpy as np
+
 from measures import AbstractMeasure
 
 
 class AbstractIsConverged(abc.ABC):
 
-    def __init__(self, measure):
+    def __init__(self, measure: AbstractMeasure) -> None:
         self._measure = measure
 
     @property
-    def measure(self):
+    def measure(self) -> AbstractMeasure:
         '''Returns the measure used in the convergence criterion.
         
         Returns
@@ -24,7 +26,7 @@ class AbstractIsConverged(abc.ABC):
         return self._measure
 
     @abc.abstractmethod
-    def is_converged(self):
+    def is_converged(self) -> bool:
         '''Returns `True` if the simulation has converged, `False` otherwise, should
         be implemented by derived classes.
         
@@ -35,7 +37,7 @@ class AbstractIsConverged(abc.ABC):
         '''
         ...
 
-    def __call__(self):
+    def __call__(self) -> bool:
         '''Returns `True` if the simulation has converged, `False` otherwise.
         
         Returns
@@ -50,7 +52,9 @@ class IsMeasureStable(AbstractIsConverged):
     '''Convergence criterion that will stop the simulation if the measure is
     constant to within an absolute error for a given number of steps.'''
 
-    def __init__(self, *, measure, nr_measurement_steps, delta):
+    def __init__(
+        self, *, measure: AbstractMeasure, nr_measurement_steps: int, delta: float
+    ) -> None:
         '''Initialize the criterion.
         
         Parameters
@@ -66,11 +70,11 @@ class IsMeasureStable(AbstractIsConverged):
         ----
         This class is only designed to work for scalar measures.
         '''
-        self._measure = measure
+        super().__init__(measure)
         self._nr_measurement_steps = nr_measurement_steps
         self._delta = delta
 
-    def is_converged(self):
+    def is_converged(self) -> bool:
         '''Returns `True` if the measure remained approximately constant, `False`
         otherwise.
 
@@ -82,6 +86,6 @@ class IsMeasureStable(AbstractIsConverged):
         '''
         if len(self._measure) < self._nr_measurement_steps:
             return False
-        values = self._measure.values[-self._nr_measurement_steps:]
+        values = self._measure.values[-self._nr_measurement_steps :]
         mean = np.mean(values)
-        return max(np.abs(value - mean) for value in values) < self._delta
+        return bool(max(np.abs(value - mean) for value in values) < self._delta)

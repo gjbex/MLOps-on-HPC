@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 
 import argparse
-from dvclive import Live
-import pydantic
 import sys
+
 import yaml
+from dvclive import Live
+from pydantic import ValidationError
+
 from convergence import IsMeasureStable
 from dynamics import GlauberStepper, MetropolisHastingsStepper
+from measures import Energy, Magnetization
 from model import IsingSystem
-from measures import Magnetization, Energy
 from parameters import load_params, log_params
 from simulation import Simulation
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     '''Parse command line arguments.
     
     Returns
@@ -26,20 +28,16 @@ def parse_args():
     return parser.parse_args()
 
 
-def main():
+def main() -> None:
     args = parse_args()
     try:
         params = load_params(args.params)
-    except FileNotFoundError:
-        print(f"Error: The file '{args.params}' was not found.")
-        sys.exit(1)
-    except yaml.YAMLError as e:
-        print(f"Error: Failed to parse the YAML file '{args.params}'. {e}")
-        sys.exit(1)
-    except pydantic.ValidationError as e:
-        print('Error: Invalid parameters')
-        print(f'{e}')
-        sys.exit(1)
+    except OSError as error:
+        sys.exit(f'Error reading configuration {args.params!r}: {error}')
+    except (UnicodeError, yaml.YAMLError) as error:
+        sys.exit(f'Error parsing YAML configuration {args.params!r}: {error}')
+    except ValidationError as error:
+        sys.exit(f'Invalid parameters in {args.params!r}:\n{error}')
 
     with Live(report='html') as live:
         # Log parameters
@@ -56,34 +54,28 @@ def main():
 
         # Initialize dynamics stepper
         if params.dynamics.type == 'glauber':
-            stepper = GlauberStepper(temperature=params.dynamics.temperature, ising=ising)
-        elif params.dynamics.type == 'metropolis_hastings':
-            stepper = MetropolisHastingsStepper(temperature=params.dynamics.temperature)
+            stepper = GlauberStepper(
+                temperature=params.dynamics.temperature, ising=ising
+            )
         else:
-            raise ValueError(f"Unknown dynamics type: {params.dynamics.type}")
+            stepper = MetropolisHastingsStepper(temperature=params.dynamics.temperature)
 
         # Initialize convergence criterion
         measures = {
             'magnetization': Magnetization(),
             'energy': Energy(),
         }
-        if params.convergence.measure not in measures:
-            raise ValueError(f"Unknown convergence type: {params.convergence.measure}")
         is_converged = IsMeasureStable(
-            measure=measures[params.convergence.measure],
+            measure=measures.pop(params.convergence.measure),
             nr_measurement_steps=params.convergence.nr_measurement_steps,
-            delta=params.convergence.delta
+            delta=params.convergence.delta,
         )
-        # Remove the measure used for the convergence check from the measures since
-        # it will be added automatically to the simulation
-        del measures[params.convergence.measure]
 
         # Create simulation instance
         simulation = Simulation(ising=ising, stepper=stepper, is_converged=is_converged)
 
         # Add measures
-        for measure in measures.values():
-            simulation.add_measures(measure)
+        simulation.add_measures(*measures.values())
 
         # Run the simulation
         simulation.run(
@@ -91,7 +83,6 @@ def main():
             measure_interval=params.simulation.measure_interval,
             live=live,
         )
-        live.make_report()
 
 
 if __name__ == '__main__':

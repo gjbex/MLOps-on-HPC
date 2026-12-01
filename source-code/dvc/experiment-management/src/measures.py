@@ -1,7 +1,11 @@
 import abc
-import collections
 import copy
-import itertools
+from collections.abc import Iterable
+from typing import Any
+
+import numpy as np
+
+from model import IsingSystem
 
 
 class AbstractMeasure(abc.ABC):
@@ -10,7 +14,7 @@ class AbstractMeasure(abc.ABC):
     for non-scalar measures as well.
     '''
 
-    def __init__(self, name, /, *, headers=None):
+    def __init__(self, name: str, /, *, headers: Iterable[str] | None = None) -> None:
         '''Base initialization method
 
         Parameters
@@ -22,12 +26,12 @@ class AbstractMeasure(abc.ABC):
           and the name is the sole header
         '''
         self._name = name
-        self._headers = (self._name, ) if headers is None else tuple(headers)
+        self._headers = (name,) if headers is None else tuple(headers)
         self._sep = ' '
-        self._values = []
+        self._values: list[Any] = []
 
     @property
-    def name(self):
+    def name(self) -> str:
         '''Returs the measure's name
 
         Returns
@@ -38,7 +42,7 @@ class AbstractMeasure(abc.ABC):
         return self._name
 
     @property
-    def headers(self):
+    def headers(self) -> str:
         '''Returns a string representation of the headers for the measure, separated
         by the `sep` value passed on initialization.
 
@@ -50,7 +54,7 @@ class AbstractMeasure(abc.ABC):
         return self._sep.join(self._headers)
 
     @property
-    def sep(self):
+    def sep(self) -> str:
         '''Returns the separator for textual output.
         
         Returns
@@ -58,9 +62,10 @@ class AbstractMeasure(abc.ABC):
         str
           separator for output
         '''
+        return self._sep
 
     @sep.setter
-    def sep(self, value):
+    def sep(self, value: str) -> None:
         '''Sets the separator to use for output.
         
         Parameters
@@ -71,7 +76,7 @@ class AbstractMeasure(abc.ABC):
         self._sep = value
 
     @property
-    def values(self):
+    def values(self) -> list[Any]:
         '''Returns the accumulated values of this measure, i.e., all values measured
         during the lifetime of the measure up to the call of this method.
 
@@ -82,7 +87,7 @@ class AbstractMeasure(abc.ABC):
         '''
         return copy.deepcopy(self._values)
 
-    def __len__(self):
+    def __len__(self) -> int:
         '''Returns the number of values measured so far.
         
         Returns
@@ -93,7 +98,7 @@ class AbstractMeasure(abc.ABC):
         return len(self._values)
 
     @property
-    def current_value(self):
+    def current_value(self) -> tuple[Any, ...]:
         '''Returns a string representation of the most recently measured value, if non-scalar,
         components are separated by the `sep` value passed during initialization.
 
@@ -103,13 +108,12 @@ class AbstractMeasure(abc.ABC):
           the most recent value that was measured
         '''
         value = self._values[-1]
-        if isinstance(value, collections.abc.Iterable):
+        if isinstance(value, Iterable):
             return tuple(value)
-        else:
-            return (value, )
+        return (value,)
 
     @abc.abstractmethod
-    def compute_value(self, system):
+    def compute_value(self, system: Any) -> Any:
         '''Abstract method that has to be implemented to compute the specific measure
         that is derived from this class.
 
@@ -125,7 +129,7 @@ class AbstractMeasure(abc.ABC):
         '''
         ...
 
-    def __call__(self, system):
+    def __call__(self, system: Any) -> Any:
         '''Computes and stores the value of this measure.  This makes the objects
         callable, so a measure `A` on a system `s` can be computed as `A(s)`.
 
@@ -148,12 +152,12 @@ class Magnetization(AbstractMeasure):
     '''Computes the magnetization of an Ising system.
     '''
 
-    def __init__(self):
+    def __init__(self) -> None:
         '''Initializes the measure.
         '''
         super().__init__('magnetization')
 
-    def compute_value(self, ising):
+    def compute_value(self, ising: IsingSystem) -> float:
         '''Computes the value of the magnetization for the given Ising system.
 
         Parameters
@@ -166,22 +170,19 @@ class Magnetization(AbstractMeasure):
         float
           magnetization of the given Ising system
         '''
-        magnetization = 0.0
-        for i, j in itertools.product(range(ising.nr_rows), range(ising.nr_cols)):
-            magnetization += ising[i, j]
-        return magnetization/ising.N
+        return float(ising.spins.sum()) / ising.N
 
 
 class Energy(AbstractMeasure):
     '''Class to compute the energy of an Ising system.
     '''
 
-    def __init__(self):
+    def __init__(self) -> None:
         '''Initializes the measure.
         '''
         super().__init__('energy')
 
-    def compute_value(self, ising):
+    def compute_value(self, ising: IsingSystem) -> float:
         '''Computes the value of the energy for the given Ising system.
 
         Parameters
@@ -194,8 +195,9 @@ class Energy(AbstractMeasure):
         float
           energy of the given Ising system
         '''
-        J, h = ising.J, ising.h
-        energy = 0.0
-        for i, j in itertools.product(range(ising.nr_rows), range(ising.nr_cols)):
-            energy -= J*ising[i, j]*(ising[i, j + 1] + ising[i + 1, j]) + h*ising[i, j]
-        return energy/ising.N
+        spins = ising.spins
+        horizontal_bonds = (spins * np.roll(spins, -1, axis=1)).sum()
+        vertical_bonds = (spins * np.roll(spins, -1, axis=0)).sum()
+        mean_bond_sum = float(horizontal_bonds + vertical_bonds) / ising.N
+        magnetization = float(spins.sum()) / ising.N
+        return -ising.J * mean_bond_sum - ising.h * magnetization

@@ -1,9 +1,17 @@
+from __future__ import annotations
+
 import copy
-import numpy as np
+from collections.abc import Iterator
+from numbers import Real
+from typing import TYPE_CHECKING
+
 from convergence import AbstractIsConverged
 from dynamics import AbstractStepper
-from model import IsingSystem
 from measures import AbstractMeasure
+from model import IsingSystem
+
+if TYPE_CHECKING:
+    from dvclive import Live
 
 
 class Simulation:
@@ -11,7 +19,14 @@ class Simulation:
     and stop criterion.
     '''
 
-    def __init__(self, *, ising, stepper, is_converged, sep=' '):
+    def __init__(
+        self,
+        *,
+        ising: IsingSystem,
+        stepper: AbstractStepper,
+        is_converged: AbstractIsConverged,
+        sep: str = ' ',
+    ) -> None:
         '''Initializes the simulation.
 
         Parameters
@@ -30,11 +45,11 @@ class Simulation:
         self._stepper = stepper
         self._is_converged = is_converged
         self._sep = sep
-        self._measures = []
-        self._measure_steps = []
+        self._measures: list[AbstractMeasure] = []
+        self._measure_steps: list[int] = []
         self.add_measures(self._is_converged.measure)
 
-    def add_measures(self, *measures):
+    def add_measures(self, *measures: AbstractMeasure) -> None:
         '''Add measures to the simulation.
         
         Parameters
@@ -48,7 +63,7 @@ class Simulation:
             measure.sep = self._sep
         self._measures.extend(measures)
 
-    def _compute_measures(self, step_nr, live=None):
+    def _compute_measures(self, step_nr: int, live: Live | None = None) -> None:
         '''Computes the measures for the simulation.
 
         Parameters
@@ -61,19 +76,17 @@ class Simulation:
         for measure in self._measures:
             measure(self._ising)
             current_value = measure.current_value
-            if isinstance(current_value, tuple):
-                values.append(self._sep.join(str(value) for value in current_value))
-            else:
-                values.append(str(current_value))
+            values.append(self._sep.join(map(str, current_value)))
             if live is not None:
-                if len(current_value) == 1:
-                    live.log_metric(measure.name, current_value[0])
-                else:
-                    raise ValueError(f'Live logging only supports scalar measures, but got: {measure.name}')
-        print(self._sep.join(value for value in values))
+                if len(current_value) != 1 or not isinstance(current_value[0], Real):
+                    raise ValueError(
+                        f'Live logging requires a numeric scalar for {measure.name!r}'
+                    )
+                live.log_metric(measure.name, float(current_value[0]))
+        print(self._sep.join(values))
 
     @property
-    def measures(self):
+    def measures(self) -> Iterator[AbstractMeasure]:
         '''Returns an iterable over the measures of the simulation.  The
         actual values are deep copies of the original measures.
 
@@ -85,7 +98,7 @@ class Simulation:
         return (copy.deepcopy(measure) for measure in self._measures)
 
     @property
-    def measure_steps(self):
+    def measure_steps(self) -> list[int]:
         '''Returns the step numbers at which measurements where computed during the run
         of the simulation.
 
@@ -94,9 +107,11 @@ class Simulation:
         list[int]
           deep copy of the list of steps at which measures were computed
         '''
-        return copy.deepcopy(self._measure_steps)
+        return self._measure_steps.copy()
 
-    def run(self, *, max_steps, measure_interval=1, live=None):
+    def run(
+        self, *, max_steps: int, measure_interval: int = 1, live: Live | None = None
+    ) -> None:
         ''' Simulates to convergence, or a maximum number of steps.
 
         Parameters
@@ -108,15 +123,17 @@ class Simulation:
         live: dvclive.Live | None
           DVC Live instance to log the simulation progress, defaults to None
         '''
-        print('step' + self._sep + self._sep.join(measure.headers for measure in self._measures))    
+        headers = ['step', *(measure.headers for measure in self._measures)]
+        print(self._sep.join(headers))
+        first_live_step = live.step if live is not None else 0
         for step_nr in range(max_steps + 1):
-            if step_nr % measure_interval == 0:
+            if step_nr > 0:
+                self._stepper.update(self._ising)
+            if step_nr % measure_interval == 0 or step_nr == max_steps:
+                if live is not None:
+                    live.step = first_live_step + step_nr
                 self._compute_measures(step_nr, live=live)
+                if live is not None:
+                    live.next_step()
                 if self._is_converged():
                     break
-            self._stepper.update(self._ising)
-            if live is not None:
-                live.next_step()
-        else:
-            self._compute_measures(step_nr)
-
